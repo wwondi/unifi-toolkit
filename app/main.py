@@ -3,31 +3,34 @@ UI Toolkit - Unified FastAPI Application
 
 This is the main application that mounts all available tools as sub-applications.
 """
-import os
 import logging
+import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect, status
-from fastapi.responses import HTMLResponse
-from starlette.middleware.base import BaseHTTPMiddleware
-from fastapi.templating import Jinja2Templates
-from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 
-from shared.database import get_database
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect, status
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from starlette.middleware.base import BaseHTTPMiddleware
+
+from app.routers.auth import AuthMiddleware, is_auth_enabled, verify_session
+from app.routers.auth import router as auth_router
+from app.routers.config import router as config_router
+from app.telemetry import init_tracing, shutdown_tracing
 from shared.config import get_settings
-from shared.websocket_manager import get_ws_manager
+from shared.database import get_database
 from shared.unifi_session import close_shared_client
+from shared.websocket_manager import get_ws_manager
+from tools.house_arrest.main import create_app as create_arrest_app
+from tools.network_pulse.main import create_app as create_pulse_app
+from tools.network_pulse.scheduler import start_scheduler as start_pulse_scheduler
+from tools.network_pulse.scheduler import stop_scheduler as stop_pulse_scheduler
+from tools.threat_watch.main import create_app as create_threat_watch_app
+from tools.threat_watch.scheduler import start_scheduler as start_threat_scheduler
+from tools.threat_watch.scheduler import stop_scheduler as stop_threat_scheduler
 from tools.wifi_stalker.main import create_app as create_stalker_app
 from tools.wifi_stalker.scheduler import start_scheduler, stop_scheduler
-from tools.threat_watch.main import create_app as create_threat_watch_app
-from tools.threat_watch.scheduler import start_scheduler as start_threat_scheduler, stop_scheduler as stop_threat_scheduler
-from tools.network_pulse.main import create_app as create_pulse_app
-from tools.network_pulse.scheduler import start_scheduler as start_pulse_scheduler, stop_scheduler as stop_pulse_scheduler
-from tools.house_arrest.main import create_app as create_arrest_app
-
-# Import authentication router and middleware
-from app.routers.auth import router as auth_router, AuthMiddleware, is_auth_enabled, verify_session
-from app.routers.config import router as config_router
 
 # Configure logging - respect LOG_LEVEL from environment
 log_level_str = os.getenv("LOG_LEVEL", "INFO").upper()
@@ -162,6 +165,8 @@ async def lifespan(app: FastAPI):
     await stop_scheduler()
     logger.info("Wi-Fi Stalker scheduler stopped")
 
+    shutdown_tracing()
+
     logger.info("UI Toolkit shut down complete")
 
 
@@ -275,6 +280,8 @@ app.add_middleware(AuthMiddleware)
 # forged Host before auth or any route sees it (Starlette runs the last-added
 # middleware first on the request path).
 app.add_middleware(RebindingProtectionMiddleware)
+
+init_tracing(app)
 
 # Include authentication router
 app.include_router(auth_router)
