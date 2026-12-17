@@ -162,6 +162,10 @@ async def lifespan(app: FastAPI):
     await stop_scheduler()
     logger.info("Wi-Fi Stalker scheduler stopped")
 
+    from shared.tracing import shutdown_tracing
+
+    shutdown_tracing()
+
     logger.info("UI Toolkit shut down complete")
 
 
@@ -275,6 +279,14 @@ app.add_middleware(AuthMiddleware)
 # forged Host before auth or any route sees it (Starlette runs the last-added
 # middleware first on the request path).
 app.add_middleware(RebindingProtectionMiddleware)
+
+def _configure_tracing():
+    from shared.tracing import setup_tracing
+
+    setup_tracing(app)
+
+
+_configure_tracing()
 
 # Include authentication router
 app.include_router(auth_router)
