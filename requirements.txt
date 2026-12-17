@@ -22,6 +22,9 @@ starlette>=0.47.2
 bcrypt>=4.0.0
 python-multipart>=0.0.32
 itsdangerous>=2.2.0
+opentelemetry-sdk>=1.46.2,<2
+opentelemetry-exporter-otlp-proto-http>=1.46.2,<2
+opentelemetry-instrumentation-fastapi>=0.67b2,<0.68
 
 # Security: Minimum versions to address known CVEs
 urllib3>=2.6.0      # GHSA-gm62-xv2j-4w53, GHSA-2xpw-w6gg-jr37
